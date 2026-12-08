@@ -103,8 +103,8 @@ def generate_latex(words, relevances, cmap="bwr", font=r'{18pt}{21pt}'):
 
         # relevance >= 0 for earlier context tokens (jet colors)
         if relevance >= 0:
-            jet_colormap = cv2.applyColorMap(np.arange(256, dtype=np.uint8), cv2.COLORMAP_JET)
-            b, g, r = jet_colormap[int(relevances[i] * 255)][0].tolist()
+            jet_colormap = cv2.applyColorMap(np.arange(256, dtype=np.uint8), cv2.COLORMAP_JET).reshape(256, 3)
+            b, g, r = jet_colormap[int(relevances[i] * 255)].tolist()
             if word[:2] == '$ ' and word[-1] == '$': # candidates
                 latex_code += f' \\textbf{{\\textcolor[RGB]{{{r},{g},{b}}}{{\\strut {word}}}}}, '
             elif word.startswith('▁') or word.startswith('Ġ') or word.startswith(' '):
