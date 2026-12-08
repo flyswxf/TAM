@@ -289,7 +289,9 @@ def eval_qwen2vl(model_name='Qwen/Qwen2-VL-2B-Instruct', input_data=[], vis_path
         if reso > 0 and not isinstance(img, list):
             image_inputs[0] = resize(image_inputs[0], reso)
         inputs = processor(text=[text], images=image_inputs, videos=video_inputs, padding=True, return_tensors="pt")
-        inputs = inputs.to("cuda")
+        # move the batch to the device the model was actually loaded on
+        # (hard-coding "cuda" can fail with NVML/P2P init errors on some sandboxed/restricted GPU setups)
+        inputs = inputs.to(model.device)
         
         # compute logists (CAM) via feat (last hidden state) @ class weights (lm_head). Note: output_logits=True don't return vision logits.
         outputs = model.generate(**inputs, max_new_tokens=256, use_cache=True, output_hidden_states=True, return_dict_in_generate=True)

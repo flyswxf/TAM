@@ -6,9 +6,11 @@ from PIL import Image
 from tam import TAM
 
 
-def tam_demo_for_qwen2_vl(image_path, prompt_text, save_dir='vis_results'):
+def tam_demo_for_qwen2_vl(image_path, prompt_text, save_dir='vis_results', model_name=None):
+    os.makedirs(save_dir, exist_ok=True)
     # Load Qwen2-VL model and processor
-    model_name = "Qwen/Qwen2-VL-2B-Instruct"
+    # default: HuggingFace hub id; override with a local path via arg or $TAM_MODEL
+    model_name = model_name or os.environ.get("TAM_MODEL", "Qwen/Qwen2-VL-2B-Instruct")
     model = Qwen2VLForConditionalGeneration.from_pretrained(
         model_name, torch_dtype="auto", device_map="auto"
     )
@@ -16,9 +18,9 @@ def tam_demo_for_qwen2_vl(image_path, prompt_text, save_dir='vis_results'):
 
     # Prepare input message with image/video and prompt
     if isinstance(image_path, list):
-        messages = [{"role": "user", "content": [{"type": "video", "video": image_path}, {"type": "text", "text": prompt}]}]
+        messages = [{"role": "user", "content": [{"type": "video", "video": image_path}, {"type": "text", "text": prompt_text}]}]
     else:
-        messages = [{"role": "user", "content": [{"type": "image", "image": image_path}, {"type": "text", "text": prompt}]}]
+        messages = [{"role": "user", "content": [{"type": "image", "image": image_path}, {"type": "text", "text": prompt_text}]}]
 
     # Process input text and visual info
     text = processor.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
@@ -88,15 +90,16 @@ def tam_demo_for_qwen2_vl(image_path, prompt_text, save_dir='vis_results'):
 
 # InternVL2_5 uses its independent code, here I vis InternVL3 from the official transformers.
 def tam_demo_for_internvl3(image_path, prompt_text, save_dir='vis_results'):
+    os.makedirs(save_dir, exist_ok=True)
     torch_device = "cuda"
-    model_checkpoint = "OpenGVLab/InternVL3-1B-hf"
+    model_checkpoint = os.environ.get("TAM_INTERNVL_MODEL", "OpenGVLab/InternVL3-1B-hf")
     processor = AutoProcessor.from_pretrained(model_checkpoint)
     model = AutoModelForImageTextToText.from_pretrained(model_checkpoint, device_map=torch_device, torch_dtype=torch.bfloat16)
     
     # Fixed size, if you want to use dymamic reso, please map crops to raw size.
-    image = Image.open(img)
+    image = Image.open(image_path)
     image = image.resize((448, 448))
-    conversation = [{"role":"user", "content":[{"type":"image",}, {"type":"text", "text":"%s" % (prompt)}]}]
+    conversation = [{"role":"user", "content":[{"type":"image",}, {"type":"text", "text":"%s" % (prompt_text)}]}]
     text_prompt = processor.apply_chat_template(conversation, add_generation_prompt=True)
     inputs = processor(text=[text_prompt], images=[image], padding=True, return_tensors="pt")
     inputs = inputs.to(model.device).to(model.dtype)
@@ -133,6 +136,17 @@ def tam_demo_for_internvl3(image_path, prompt_text, save_dir='vis_results'):
 
 
 if __name__ == "__main__":
+    import sys
+
+    # Optional single-image CLI:
+    #   python demo.py <image_path> "<prompt>" [save_dir]
+    if len(sys.argv) > 1:
+        _img = sys.argv[1]
+        _prompt = sys.argv[2] if len(sys.argv) > 2 else "Describe this image."
+        _save = sys.argv[3] if len(sys.argv) > 3 else 'imgs/vis_img'
+        tam_demo_for_qwen2_vl(_img, _prompt, save_dir=_save)
+        sys.exit(0)
+
     # single img demo (qwen)
     img = "imgs/demo.jpg"
     prompt = "Describe this image."
